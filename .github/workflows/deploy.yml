@@ -2,14 +2,14 @@ name: Deploy to Databricks
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch: # adds a manual "Run workflow" button
+    branches: [main] # a merge to main deploys to prod automatically
+  workflow_dispatch: # "Run workflow" button: pick a feature branch to deploy it to dev
 
 permissions:
   contents: read
 
-# Never run two deploys at the same time
-concurrency: deploy-prod
+# Never run two deploys of the same branch at the same time
+concurrency: deploy-${{ github.ref }}
 
 jobs:
   deploy:
@@ -17,10 +17,12 @@ jobs:
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      # main goes to prod, every other branch goes to dev
+      TARGET: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
       - name: Check the bundle
-        run: databricks bundle validate --target prod
+        run: databricks bundle validate --target "$TARGET"
       - name: Deploy the job
-        run: databricks bundle deploy --target prod
+        run: databricks bundle deploy --target "$TARGET"
