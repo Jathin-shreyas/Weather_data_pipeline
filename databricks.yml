@@ -1,0 +1,25 @@
+# Describes the Databricks job. GitHub Actions deploys it on every merge to main.
+bundle:
+  name: weather_pipeline
+
+resources:
+  jobs:
+    weather_job:
+      name: weather_job
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 30 6 * * ?" # every day at 6:30 AM
+        timezone_id: Asia/Kolkata
+        pause_status: PAUSED # change to UNPAUSED to start the daily runs
+      tasks:
+        - task_key: run_weather_pipeline
+          # No cluster is listed, so this runs on serverless compute
+          notebook_task:
+            notebook_path: ./weather_pipeline.ipynb
+
+targets:
+  prod:
+    default: true
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
