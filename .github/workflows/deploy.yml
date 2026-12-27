@@ -1,19 +1,31 @@
-name: Deploy to Databricks
+name: Test and deploy
 
 on:
+  pull_request:
+    branches: [main] # CI: run the tests before a merge
   push:
-    branches: [main]
+    branches: [main] # CD: a merge to main runs the tests, then deploys
   workflow_dispatch: # adds a manual "Run workflow" button
 
 permissions:
   contents: read
 
-# Never run two deploys at the same time
-concurrency: deploy-prod
-
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  deploy:
+    needs: test # no deploy if a test fails
+    if: github.ref == 'refs/heads/main' # only main can reach prod
+    runs-on: ubuntu-latest
+    concurrency: deploy-prod # never run two deploys at the same time
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
